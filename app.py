@@ -7,7 +7,7 @@ import streamlit as st
 
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = APP_DIR / "classroom_temperature.db"
-OPTIONS = {"寒い": -1, "適温": 0, "暑い": 1}
+OPTIONS = {"とても寒い": -2, "寒い": -1, "適温": 0, "暑い": 1, "とても暑い": 2}
 
 st.set_page_config(page_title="教室の温度感", page_icon="🌡️", layout="centered")
 
@@ -19,9 +19,24 @@ def connect_db():
         """CREATE TABLE IF NOT EXISTS responses (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             submitted_at TEXT NOT NULL,
-            feeling INTEGER NOT NULL CHECK (feeling IN (-1, 0, 1))
+            feeling INTEGER NOT NULL CHECK (feeling IN (-2, -1, 0, 1, 2))
         )"""
     )
+    # Upgrade databases created with the former three-choice constraint.
+    schema = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'responses'"
+    ).fetchone()[0]
+    if "-2" not in schema:
+        conn.execute(
+            """CREATE TABLE responses_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                submitted_at TEXT NOT NULL,
+                feeling INTEGER NOT NULL CHECK (feeling IN (-2, -1, 0, 1, 2))
+            )"""
+        )
+        conn.execute("INSERT INTO responses_new (id, submitted_at, feeling) SELECT id, submitted_at, feeling FROM responses")
+        conn.execute("DROP TABLE responses")
+        conn.execute("ALTER TABLE responses_new RENAME TO responses")
     return conn
 
 
@@ -70,7 +85,7 @@ def make_summary(frame: pd.DataFrame, now: datetime) -> pd.DataFrame:
 
 st.title("🌡️ 教室の温度感")
 st.write("いまの教室は、あなたにとってどんな温度ですか？気づいたときに回答してください。")
-st.caption("回答は匿名で保存されます。寒い = −1、適温 = 0、暑い = +1 として集計します。")
+st.caption("回答は匿名で保存されます。とても寒い = −2、寒い = −1、適温 = 0、暑い = +1、とても暑い = +2 として集計します。")
 
 with st.form("temperature_response", clear_on_submit=True):
     choice = st.radio("教室の温度感", list(OPTIONS), horizontal=True)
@@ -88,8 +103,8 @@ summary = make_summary(responses, now)
 st.subheader("直近90分の推移")
 st.caption("5分ごとの平均と回答のばらつきを表示します。回答がない時間帯は線が途切れます。")
 chart_data = summary.reset_index(names="時刻")
-chart_data["下限"] = (chart_data["平均"] - chart_data["標準偏差"]).clip(-1, 1)
-chart_data["上限"] = (chart_data["平均"] + chart_data["標準偏差"]).clip(-1, 1)
+chart_data["下限"] = (chart_data["平均"] - chart_data["標準偏差"]).clip(-2, 2)
+chart_data["上限"] = (chart_data["平均"] + chart_data["標準偏差"]).clip(-2, 2)
 chart_spec = {
     "height": 340,
     "width": "container",
@@ -100,13 +115,13 @@ chart_spec = {
     "layer": [
         {"mark": {"type": "area", "color": "#6baed6", "opacity": 0.25},
          "encoding": {"y": {"field": "下限", "type": "quantitative", "title": "温度感",
-                             "scale": {"domain": [-1, 1]},
-                             "axis": {"values": [-1, 0, 1], "labelExpr": "datum.value === -1 ? '寒い' : datum.value === 0 ? '適温' : '暑い'"}},
+                             "scale": {"domain": [-2, 2]},
+                             "axis": {"values": [-2, -1, 0, 1, 2], "labelExpr": "datum.value === -2 ? 'とても寒い' : datum.value === -1 ? '寒い' : datum.value === 0 ? '適温' : datum.value === 1 ? '暑い' : 'とても暑い'"}},
                       "y2": {"field": "上限"}}},
         {"mark": {"type": "rule", "color": "#777", "strokeDash": [4, 4], "opacity": 0.65},
          "encoding": {"y": {"datum": 0}}},
         {"mark": {"type": "line", "color": "#1769aa", "strokeWidth": 3, "point": {"filled": True, "size": 55}},
-         "encoding": {"y": {"field": "平均", "type": "quantitative", "scale": {"domain": [-1, 1]}},
+         "encoding": {"y": {"field": "平均", "type": "quantitative", "scale": {"domain": [-2, 2]}},
                       "tooltip": [{"field": "時刻", "type": "temporal", "title": "時刻", "format": "%H:%M"},
                                   {"field": "平均", "type": "quantitative", "title": "平均", "format": ".2f"},
                                   {"field": "標準偏差", "type": "quantitative", "title": "標準偏差", "format": ".2f"},
@@ -114,7 +129,7 @@ chart_spec = {
     ],
 }
 st.vega_lite_chart(chart_data, chart_spec, use_container_width=True)
-st.caption("青い線は各5分間の平均、薄い帯は平均 ± 標準偏差です。縦軸は寒い = −1、適温 = 0、暑い = +1。点にカーソルを合わせると回答数も確認できます。")
+st.caption("青い線は各5分間の平均、薄い帯は平均 ± 標準偏差です。点にカーソルを合わせると回答数も確認できます。")
 
 with st.expander("5分ごとの集計を見る"):
     display = summary.rename_axis("時間").copy()
