@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
+import altair as alt
 
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = APP_DIR / "classroom_temperature.db"
@@ -86,12 +87,28 @@ responses = load_recent(window_start)
 summary = make_summary(responses, now)
 
 st.subheader("直近90分の推移")
-st.caption("5分ごとの平均と標準偏差（帯）です。回答がない時間帯は空欄になります。グラフはページ再読み込み時に更新されます。")
-chart_data = summary[["平均", "標準偏差"]].copy()
-chart_data["下限"] = chart_data["平均"] - chart_data["標準偏差"]
-chart_data["上限"] = chart_data["平均"] + chart_data["標準偏差"]
-st.line_chart(chart_data[["平均", "下限", "上限"]], y_label="寒い ← 温度感 → 暑い", x_label="時刻")
-st.caption("「平均」は各5分間の回答の平均、「標準偏差」は回答のばらつきです。標準偏差の帯は平均 ± 標準偏差を示します。")
+st.caption("5分ごとの平均と回答のばらつきを表示します。回答がない時間帯は線が途切れます。")
+chart_data = summary.reset_index(names="時刻")
+chart_data["下限"] = (chart_data["平均"] - chart_data["標準偏差"]).clip(-1, 1)
+chart_data["上限"] = (chart_data["平均"] + chart_data["標準偏差"]).clip(-1, 1)
+base = alt.Chart(chart_data).encode(
+    x=alt.X("時刻:T", title="時刻", axis=alt.Axis(format="%H:%M", tickCount=10, labelAngle=0)),
+)
+band = base.mark_area(color="#6baed6", opacity=0.25).encode(
+    y=alt.Y("下限:Q", title="温度感", scale=alt.Scale(domain=[-1, 1]),
+            axis=alt.Axis(values=[-1, 0, 1], labelExpr="datum.value === -1 ? '寒い' : datum.value === 0 ? '適温' : '暑い'")),
+    y2="上限:Q",
+)
+mean = base.mark_line(color="#1769aa", strokeWidth=3, point=alt.OverlayMarkDef(filled=True, size=55)).encode(
+    y=alt.Y("平均:Q", scale=alt.Scale(domain=[-1, 1])),
+    tooltip=[alt.Tooltip("時刻:T", title="時刻", format="%H:%M"),
+             alt.Tooltip("平均:Q", title="平均", format=".2f"),
+             alt.Tooltip("標準偏差:Q", title="標準偏差", format=".2f"),
+             alt.Tooltip("回答数:Q", title="回答数", format=".0f")],
+)
+zero = alt.Chart(pd.DataFrame({"基準": [0]})).mark_rule(color="#777", strokeDash=[4, 4], opacity=0.65).encode(y="基準:Q")
+st.altair_chart((band + zero + mean).properties(height=340).interactive(), use_container_width=True)
+st.caption("青い線は各5分間の平均、薄い帯は平均 ± 標準偏差です。縦軸は寒い = −1、適温 = 0、暑い = +1。点にカーソルを合わせると回答数も確認できます。")
 
 with st.expander("5分ごとの集計を見る"):
     display = summary.rename_axis("時間").copy()
