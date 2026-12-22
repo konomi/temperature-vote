@@ -206,5 +206,11 @@ heatmap_spec = {
          "encoding": {"text": {"field": "Display", "type": "nominal"}}},
     ],
 }
+st.markdown(
+    '<div style="max-width:520px;margin:0 auto 6px;text-align:center;font-weight:700;'
+    'background:#d9e2ec;border:1px solid #9aaaba;border-radius:6px;padding:7px">'
+    'LECTERN · FRONT</div>',
+    unsafe_allow_html=True,
+)
 st.vega_lite_chart(heatmap, heatmap_spec, use_container_width=True)
 
