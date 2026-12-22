@@ -99,10 +99,15 @@ st.write("How does the classroom feel to you right now? Share your response when
 st.caption("Responses are anonymous. Ratings are recorded from Very cold = −2 to Very warm = +2.")
 
 with st.form("temperature_response", clear_on_submit=True):
-    choice = st.radio("How does the classroom feel?", list(OPTIONS), horizontal=True)
+    choice = st.radio("How does the classroom feel?", list(OPTIONS), horizontal=True, index=None)
     st.markdown("**Your seat** (Row 1, Column 1 is the front-left corner.)")
+    seat_row = st.radio("Front to back", GRID, horizontal=True, format_func=lambda n: f"Row {n}", key="seat_row", index=None)
+    seat_col = st.radio("Left to right", GRID, horizontal=True, format_func=lambda n: f"Column {n}", key="seat_col", index=None)
     seat_cells = "".join(
-        f'<div style="border:1px solid #8aa0b5;border-radius:6px;padding:10px 4px;text-align:center;background:#f2f6fa">R{row} · C{col}</div>'
+        f'<div style="border:1px solid #8aa0b5;border-radius:6px;padding:10px 4px;text-align:center;'
+        f'background:{"#1769aa" if row == seat_row and col == seat_col else "#f2f6fa"};'
+        f'color:{"white" if row == seat_row and col == seat_col else "#222"};font-weight:{"700" if row == seat_row and col == seat_col else "400"}">'
+        f'R{row} · C{col}{" ✓" if row == seat_row and col == seat_col else ""}</div>'
         for row in GRID for col in GRID
     )
     st.markdown(
@@ -115,9 +120,12 @@ with st.form("temperature_response", clear_on_submit=True):
         'Front of classroom ↑</div></div>',
         unsafe_allow_html=True,
     )
-    seat_row = st.radio("Front to back", GRID, horizontal=True, format_func=lambda n: f"Row {n}", key="seat_row")
-    seat_col = st.radio("Left to right", GRID, horizontal=True, format_func=lambda n: f"Column {n}", key="seat_col")
-    submitted = st.form_submit_button("Submit response", type="primary")
+    if seat_row is not None and seat_col is not None:
+        st.caption(f"Selected seat: Row {seat_row}, Column {seat_col}")
+    else:
+        st.caption("Select a row and column to highlight your seat in the classroom diagram.")
+    can_submit = choice is not None and seat_row is not None and seat_col is not None
+    submitted = st.form_submit_button("Submit response", type="primary", disabled=not can_submit)
 
 if submitted:
     add_response(OPTIONS[choice], seat_row, seat_col)
