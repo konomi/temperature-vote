@@ -7,10 +7,10 @@ import streamlit as st
 
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = APP_DIR / "classroom_temperature.db"
-OPTIONS = {"とても寒い": -2, "寒い": -1, "適温": 0, "暑い": 1, "とても暑い": 2}
+OPTIONS = {"Very cold": -2, "Cold": -1, "Comfortable": 0, "Warm": 1, "Very warm": 2}
 GRID = range(1, 5)
 
-st.set_page_config(page_title="教室の温度感", page_icon="🌡️", layout="centered")
+st.set_page_config(page_title="Classroom Temperature", page_icon="🌡️", layout="centered")
 
 
 def connect_db():
@@ -94,28 +94,28 @@ def make_summary(frame: pd.DataFrame, now: datetime) -> pd.DataFrame:
     return summary
 
 
-st.title("🌡️ 教室の温度感")
-st.write("いまの教室は、あなたにとってどんな温度ですか？気づいたときに回答してください。")
-st.caption("回答は匿名で保存されます。とても寒い = −2、寒い = −1、適温 = 0、暑い = +1、とても暑い = +2 として集計します。")
+st.title("🌡️ Classroom Temperature")
+st.write("How does the classroom feel to you right now? Share your response whenever you notice a change.")
+st.caption("Responses are anonymous. Ratings are recorded from Very cold = −2 to Very warm = +2.")
 
 with st.form("temperature_response", clear_on_submit=True):
-    choice = st.radio("教室の温度感", list(OPTIONS), horizontal=True)
-    st.markdown("**着席位置**（前方左が 1 行・1 列です）")
-    seat_row = st.radio("前後（前 → 後）", GRID, horizontal=True, format_func=lambda n: f"{n} 行", key="seat_row")
-    seat_col = st.radio("左右（左 → 右）", GRID, horizontal=True, format_func=lambda n: f"{n} 列", key="seat_col")
-    submitted = st.form_submit_button("回答する", type="primary")
+    choice = st.radio("How does the classroom feel?", list(OPTIONS), horizontal=True)
+    st.markdown("**Your seat** (Row 1, Column 1 is the front-left corner.)")
+    seat_row = st.radio("Front to back", GRID, horizontal=True, format_func=lambda n: f"Row {n}", key="seat_row")
+    seat_col = st.radio("Left to right", GRID, horizontal=True, format_func=lambda n: f"Column {n}", key="seat_col")
+    submitted = st.form_submit_button("Submit response", type="primary")
 
 if submitted:
     add_response(OPTIONS[choice], seat_row, seat_col)
-    st.success("回答を記録しました。ありがとうございます！")
+    st.success("Response recorded. Thank you!")
 
 now = datetime.now().astimezone()
 window_start = now - timedelta(minutes=90)
 responses = load_recent(window_start)
 summary = make_summary(responses, now)
 
-st.subheader("直近90分の推移")
-st.caption("5分ごとの平均と回答のばらつきを表示します。回答がない時間帯は線が途切れます。")
+st.subheader("Temperature trend over the last 90 minutes")
+st.caption("Shows the 5-minute average and response variability. The line has gaps when there are no responses.")
 chart_data = summary.reset_index(names="時刻")
 chart_data["下限"] = (chart_data["平均"] - chart_data["標準偏差"]).clip(-2, 2)
 chart_data["上限"] = (chart_data["平均"] + chart_data["標準偏差"]).clip(-2, 2)
@@ -123,36 +123,36 @@ chart_spec = {
     "height": 340,
     "width": "container",
     "encoding": {
-        "x": {"field": "時刻", "type": "temporal", "title": "時刻",
+        "x": {"field": "時刻", "type": "temporal", "title": "Time",
               "axis": {"format": "%H:%M", "tickCount": 10, "labelAngle": 0}},
     },
     "layer": [
         {"mark": {"type": "area", "color": "#6baed6", "opacity": 0.25},
-         "encoding": {"y": {"field": "下限", "type": "quantitative", "title": "温度感",
+         "encoding": {"y": {"field": "下限", "type": "quantitative", "title": "Temperature feeling",
                              "scale": {"domain": [-2, 2]},
-                             "axis": {"values": [-2, -1, 0, 1, 2], "labelExpr": "datum.value === -2 ? 'とても寒い' : datum.value === -1 ? '寒い' : datum.value === 0 ? '適温' : datum.value === 1 ? '暑い' : 'とても暑い'"}},
+                             "axis": {"values": [-2, -1, 0, 1, 2], "labelExpr": "datum.value === -2 ? 'Very cold' : datum.value === -1 ? 'Cold' : datum.value === 0 ? 'Comfortable' : datum.value === 1 ? 'Warm' : 'Very warm'"}},
                       "y2": {"field": "上限"}}},
         {"mark": {"type": "rule", "color": "#777", "strokeDash": [4, 4], "opacity": 0.65},
          "encoding": {"y": {"datum": 0}}},
         {"mark": {"type": "line", "color": "#1769aa", "strokeWidth": 3, "point": {"filled": True, "size": 55}},
          "encoding": {"y": {"field": "平均", "type": "quantitative", "scale": {"domain": [-2, 2]}},
-                      "tooltip": [{"field": "時刻", "type": "temporal", "title": "時刻", "format": "%H:%M"},
-                                  {"field": "平均", "type": "quantitative", "title": "平均", "format": ".2f"},
-                                  {"field": "標準偏差", "type": "quantitative", "title": "標準偏差", "format": ".2f"},
-                                  {"field": "回答数", "type": "quantitative", "title": "回答数", "format": ".0f"}]}}
+                      "tooltip": [{"field": "時刻", "type": "temporal", "title": "Time", "format": "%H:%M"},
+                                  {"field": "平均", "type": "quantitative", "title": "Average", "format": ".2f"},
+                                  {"field": "標準偏差", "type": "quantitative", "title": "Standard deviation", "format": ".2f"},
+                                  {"field": "回答数", "type": "quantitative", "title": "Responses", "format": ".0f"}]}}
     ],
 }
 st.vega_lite_chart(chart_data, chart_spec, use_container_width=True)
-st.caption("青い線は各5分間の平均、薄い帯は平均 ± 標準偏差です。点にカーソルを合わせると回答数も確認できます。")
+st.caption("The blue line shows the average for each 5-minute interval. The shaded band shows average ± standard deviation. Hover over a point to see the response count.")
 
-with st.expander("5分ごとの集計を見る"):
-    display = summary.rename_axis("時間").copy()
+with st.expander("View 5-minute summary"):
+    display = summary.rename(columns={"回答数": "Responses", "平均": "Average", "標準偏差": "Standard deviation"}).rename_axis("Time").copy()
     display.index = display.index.strftime("%H:%M")
     st.dataframe(display, use_container_width=True)
-    st.write(f"直近90分の回答数: {len(responses)}")
+    st.write(f"Responses in the last 90 minutes: {len(responses)}")
 
-st.subheader("座席ごとの温度感（直近30分）")
-st.caption("各マスの色と数値は、その位置からの回答の平均です。前方を上、左側を左に表示します。")
+st.subheader("Seat temperature map (last 30 minutes)")
+st.caption("Each cell shows the average rating for that seat. The front of the classroom is at the top; the left side is on the left.")
 heatmap_start = now - timedelta(minutes=30)
 with connect_db() as conn:
     seat_rows = conn.execute(
@@ -164,32 +164,32 @@ with connect_db() as conn:
     ).fetchall()
 seat_summary = {(row, col): (average, count) for row, col, average, count in seat_rows}
 heatmap = pd.DataFrame([
-    {"前後": row, "左右": col,
-     "平均": seat_summary.get((row, col), (None, 0))[0],
-     "回答数": seat_summary.get((row, col), (None, 0))[1],
-     "表示": f"{seat_summary[(row, col)][0]:.1f}" if (row, col) in seat_summary else "回答なし"}
+    {"Row": row, "Column": col,
+     "Average": seat_summary.get((row, col), (None, 0))[0],
+     "Responses": seat_summary.get((row, col), (None, 0))[1],
+     "Display": f"{seat_summary[(row, col)][0]:.1f}" if (row, col) in seat_summary else "No responses"}
     for row in GRID for col in GRID
 ])
 heatmap_spec = {
     "height": 360,
     "width": "container",
     "encoding": {
-        "x": {"field": "左右", "type": "ordinal", "sort": [1, 2, 3, 4], "title": "左右（左 → 右）",
-              "axis": {"labelExpr": "datum.label + ' 列'", "labelAngle": 0}},
-        "y": {"field": "前後", "type": "ordinal", "sort": [4, 3, 2, 1], "title": "前後（前 → 後）",
-              "axis": {"labelExpr": "datum.label + ' 行'"}},
+        "x": {"field": "Column", "type": "ordinal", "sort": [1, 2, 3, 4], "title": "Left to right",
+              "axis": {"labelExpr": "'Column ' + datum.label", "labelAngle": 0}},
+        "y": {"field": "Row", "type": "ordinal", "sort": [4, 3, 2, 1], "title": "Front to back",
+              "axis": {"labelExpr": "'Row ' + datum.label"}},
     },
     "layer": [
         {"mark": {"type": "rect", "stroke": "white", "strokeWidth": 3, "cornerRadius": 5},
-         "encoding": {"color": {"field": "平均", "type": "quantitative",
+         "encoding": {"color": {"field": "Average", "type": "quantitative",
                                  "scale": {"domain": [-2, 2], "scheme": "redblue", "reverse": True},
-                                 "legend": {"title": "寒い ← 平均 → 暑い", "orient": "bottom"}},
-                      "tooltip": [{"field": "前後", "title": "前後", "type": "ordinal"},
-                                  {"field": "左右", "title": "左右", "type": "ordinal"},
-                                  {"field": "平均", "title": "平均", "type": "quantitative", "format": ".2f"},
-                                  {"field": "回答数", "title": "回答数", "type": "quantitative"}]}},
+                                 "legend": {"title": "Colder ← Average → Warmer", "orient": "bottom"}},
+                      "tooltip": [{"field": "Row", "title": "Row", "type": "ordinal"},
+                                  {"field": "Column", "title": "Column", "type": "ordinal"},
+                                  {"field": "Average", "title": "Average", "type": "quantitative", "format": ".2f"},
+                                  {"field": "Responses", "title": "Responses", "type": "quantitative"}]}},
         {"mark": {"type": "text", "fontSize": 15, "fontWeight": "bold", "color": "#222"},
-         "encoding": {"text": {"field": "表示", "type": "nominal"}}},
+         "encoding": {"text": {"field": "Display", "type": "nominal"}}},
     ],
 }
 st.vega_lite_chart(heatmap, heatmap_spec, use_container_width=True)

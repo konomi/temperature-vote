@@ -1,8 +1,8 @@
-﻿# 教室の温度感アプリ
+# Classroom Temperature
 
-教室にいる学生がスマートフォンやPCから「とても寒い・寒い・適温・暑い・とても暑い」の5段階と4×4の着席位置を回答し、直近90分の5分ごとの平均と標準偏差、座席別の直近30分の平均を確認できるStreamlitアプリです。
+A Streamlit app where students can submit an anonymous five-point classroom temperature rating and their seat in a 4×4 grid. It shows the 5-minute average and standard deviation over the last 90 minutes, plus a seat-by-seat average heatmap for the last 30 minutes.
 
-## 起動方法
+## Run the app
 
 ```powershell
 python -m venv .venv
@@ -11,6 +11,6 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-教室内の端末から使う場合は、アプリを起動するPCと端末が同じネットワークに接続されていることを確認し、起動PCのIPアドレスとStreamlitのポート（通常8501）でアクセスしてください。必要なら `streamlit run app.py --server.address 0.0.0.0` でLANからの接続を有効にします。
+To access the app from devices in the classroom, connect them to the same network as the computer running Streamlit. If needed, enable LAN access with `streamlit run app.py --server.address 0.0.0.0`.
 
-回答はアプリと同じフォルダの `classroom_temperature.db` にSQLite形式で保存されます。入力値は匿名の温度感（とても寒い=-2、寒い=-1、適温=0、暑い=1、とても暑い=2）と着席位置（前方左から4×4）です。以前の回答は引き継がれますが、着席位置が記録されていない回答は座席別ヒートマップに含まれません。グラフはページ再読み込み時に最新データへ更新されます。
+Responses are stored in SQLite in `classroom_temperature.db` alongside the app. Ratings range from Very cold (-2) to Very warm (2). Older responses are retained, but responses without a recorded seat are excluded from the seat heatmap. Charts update when the page is reloaded.
