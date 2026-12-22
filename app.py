@@ -101,6 +101,20 @@ st.caption("Responses are anonymous. Ratings are recorded from Very cold = −2 
 with st.form("temperature_response", clear_on_submit=True):
     choice = st.radio("How does the classroom feel?", list(OPTIONS), horizontal=True)
     st.markdown("**Your seat** (Row 1, Column 1 is the front-left corner.)")
+    seat_cells = "".join(
+        f'<div style="border:1px solid #8aa0b5;border-radius:6px;padding:10px 4px;text-align:center;background:#f2f6fa">R{row} · C{col}</div>'
+        for row in GRID for col in GRID
+    )
+    st.markdown(
+        '<div style="max-width:520px;margin:0 auto 8px">'
+        '<div style="text-align:center;font-weight:700;background:#d9e2ec;border:1px solid #9aaaba;'
+        'border-radius:6px;padding:7px;margin:0 18% 8px">LECTERN · FRONT</div>'
+        f'<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;'
+        f'border:2px solid #687b8b;border-radius:8px;padding:8px">{seat_cells}</div>'
+        '<div style="text-align:center;color:#52616b;font-size:0.85em;margin-top:5px">'
+        'Front of classroom ↑</div></div>',
+        unsafe_allow_html=True,
+    )
     seat_row = st.radio("Front to back", GRID, horizontal=True, format_func=lambda n: f"Row {n}", key="seat_row")
     seat_col = st.radio("Left to right", GRID, horizontal=True, format_func=lambda n: f"Column {n}", key="seat_col")
     submitted = st.form_submit_button("Submit response", type="primary")
