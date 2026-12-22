@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pandas as pd
 import streamlit as st
-import altair as alt
 
 APP_DIR = Path(__file__).resolve().parent
 DB_PATH = APP_DIR / "classroom_temperature.db"
@@ -91,23 +90,30 @@ st.caption("5分ごとの平均と回答のばらつきを表示します。回�
 chart_data = summary.reset_index(names="時刻")
 chart_data["下限"] = (chart_data["平均"] - chart_data["標準偏差"]).clip(-1, 1)
 chart_data["上限"] = (chart_data["平均"] + chart_data["標準偏差"]).clip(-1, 1)
-base = alt.Chart(chart_data).encode(
-    x=alt.X("時刻:T", title="時刻", axis=alt.Axis(format="%H:%M", tickCount=10, labelAngle=0)),
-)
-band = base.mark_area(color="#6baed6", opacity=0.25).encode(
-    y=alt.Y("下限:Q", title="温度感", scale=alt.Scale(domain=[-1, 1]),
-            axis=alt.Axis(values=[-1, 0, 1], labelExpr="datum.value === -1 ? '寒い' : datum.value === 0 ? '適温' : '暑い'")),
-    y2="上限:Q",
-)
-mean = base.mark_line(color="#1769aa", strokeWidth=3, point=alt.OverlayMarkDef(filled=True, size=55)).encode(
-    y=alt.Y("平均:Q", scale=alt.Scale(domain=[-1, 1])),
-    tooltip=[alt.Tooltip("時刻:T", title="時刻", format="%H:%M"),
-             alt.Tooltip("平均:Q", title="平均", format=".2f"),
-             alt.Tooltip("標準偏差:Q", title="標準偏差", format=".2f"),
-             alt.Tooltip("回答数:Q", title="回答数", format=".0f")],
-)
-zero = alt.Chart(pd.DataFrame({"基準": [0]})).mark_rule(color="#777", strokeDash=[4, 4], opacity=0.65).encode(y="基準:Q")
-st.altair_chart((band + zero + mean).properties(height=340).interactive(), use_container_width=True)
+chart_spec = {
+    "height": 340,
+    "width": "container",
+    "encoding": {
+        "x": {"field": "時刻", "type": "temporal", "title": "時刻",
+              "axis": {"format": "%H:%M", "tickCount": 10, "labelAngle": 0}},
+    },
+    "layer": [
+        {"mark": {"type": "area", "color": "#6baed6", "opacity": 0.25},
+         "encoding": {"y": {"field": "下限", "type": "quantitative", "title": "温度感",
+                             "scale": {"domain": [-1, 1]},
+                             "axis": {"values": [-1, 0, 1], "labelExpr": "datum.value === -1 ? '寒い' : datum.value === 0 ? '適温' : '暑い'"}},
+                      "y2": {"field": "上限"}}},
+        {"mark": {"type": "rule", "color": "#777", "strokeDash": [4, 4], "opacity": 0.65},
+         "encoding": {"y": {"datum": 0}}},
+        {"mark": {"type": "line", "color": "#1769aa", "strokeWidth": 3, "point": {"filled": True, "size": 55}},
+         "encoding": {"y": {"field": "平均", "type": "quantitative", "scale": {"domain": [-1, 1]}},
+                      "tooltip": [{"field": "時刻", "type": "temporal", "title": "時刻", "format": "%H:%M"},
+                                  {"field": "平均", "type": "quantitative", "title": "平均", "format": ".2f"},
+                                  {"field": "標準偏差", "type": "quantitative", "title": "標準偏差", "format": ".2f"},
+                                  {"field": "回答数", "type": "quantitative", "title": "回答数", "format": ".0f"}]}}
+    ],
+}
+st.vega_lite_chart(chart_data, chart_spec, use_container_width=True)
 st.caption("青い線は各5分間の平均、薄い帯は平均 ± 標準偏差です。縦軸は寒い = −1、適温 = 0、暑い = +1。点にカーソルを合わせると回答数も確認できます。")
 
 with st.expander("5分ごとの集計を見る"):
