@@ -184,18 +184,27 @@ heatmap = pd.DataFrame([
      "Display": f"{seat_summary[(row, col)][0]:.1f}" if (row, col) in seat_summary else "No responses"}
     for row in GRID for col in GRID
 ])
+heatmap = pd.concat([
+    heatmap,
+    pd.DataFrame([
+        {"Row": "LECTERN", "Column": col, "Average": None, "Responses": 0,
+         "Display": "LECTERN · FRONT" if col == 2 else ""}
+        for col in GRID
+    ]),
+], ignore_index=True)
 heatmap_spec = {
     "height": 360,
     "width": "container",
     "encoding": {
         "x": {"field": "Column", "type": "ordinal", "sort": [1, 2, 3, 4], "title": "Left to right",
               "axis": {"labelExpr": "'Column ' + datum.label", "labelAngle": 0}},
-        "y": {"field": "Row", "type": "ordinal", "sort": [4, 3, 2, 1], "title": "Front to back",
-              "axis": {"labelExpr": "'Row ' + datum.label"}},
+        "y": {"field": "Row", "type": "ordinal", "sort": [4, 3, 2, 1, "LECTERN"], "title": "Front to back",
+              "axis": {"labelExpr": "datum.label === 'LECTERN' ? '' : 'Row ' + datum.label"}},
     },
     "layer": [
         {"mark": {"type": "rect", "stroke": "white", "strokeWidth": 3, "cornerRadius": 5},
-         "encoding": {"color": {"field": "Average", "type": "quantitative",
+         "encoding": {"color": {"condition": {"test": "datum.Row === 'LECTERN'", "value": "#d9e2ec"},
+                                 "field": "Average", "type": "quantitative",
                                  "scale": {"domain": [-2, 2], "scheme": "redblue", "reverse": True},
                                  "legend": {"title": "Colder ← Average → Warmer", "orient": "bottom"}},
                       "tooltip": [{"field": "Row", "title": "Row", "type": "ordinal"},
@@ -206,11 +215,5 @@ heatmap_spec = {
          "encoding": {"text": {"field": "Display", "type": "nominal"}}},
     ],
 }
-st.markdown(
-    '<div style="max-width:520px;margin:0 auto 6px;text-align:center;font-weight:700;'
-    'background:#d9e2ec;border:1px solid #9aaaba;border-radius:6px;padding:7px">'
-    'LECTERN · FRONT</div>',
-    unsafe_allow_html=True,
-)
 st.vega_lite_chart(heatmap, heatmap_spec, use_container_width=True)
 
