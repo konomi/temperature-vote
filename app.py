@@ -59,6 +59,19 @@ def add_response(feeling: int, seat_row: int, seat_col: int) -> None:
         )
 
 
+def submit_response() -> None:
+    choice = st.session_state.get("temperature_choice")
+    seat_row = st.session_state.get("seat_row")
+    seat_col = st.session_state.get("seat_col")
+    if choice is None or seat_row is None or seat_col is None:
+        return
+    add_response(OPTIONS[choice], seat_row, seat_col)
+    st.session_state["temperature_choice"] = None
+    st.session_state["seat_row"] = None
+    st.session_state["seat_col"] = None
+    st.session_state["response_saved"] = True
+
+
 def load_recent(window_start: datetime) -> pd.DataFrame:
     with connect_db() as conn:
         rows = conn.execute(
@@ -97,39 +110,36 @@ def make_summary(frame: pd.DataFrame, now: datetime) -> pd.DataFrame:
 st.title("🌡️ Classroom Temperature")
 st.write("How does the classroom feel to you right now? Share your response whenever you notice a change.")
 st.caption("Responses are anonymous. Ratings are recorded from Very cold = −2 to Very warm = +2.")
-
-with st.form("temperature_response", clear_on_submit=True):
-    choice = st.radio("How does the classroom feel?", list(OPTIONS), horizontal=True, index=None)
-    st.markdown("**Your seat** (Row 1, Column 1 is the front-left corner.)")
-    seat_row = st.radio("Front to back", GRID, horizontal=True, format_func=lambda n: f"Row {n}", key="seat_row", index=None)
-    seat_col = st.radio("Left to right", GRID, horizontal=True, format_func=lambda n: f"Column {n}", key="seat_col", index=None)
-    seat_cells = "".join(
-        f'<div style="border:1px solid #8aa0b5;border-radius:6px;padding:10px 4px;text-align:center;'
-        f'background:{"#1769aa" if row == seat_row and col == seat_col else "#f2f6fa"};'
-        f'color:{"white" if row == seat_row and col == seat_col else "#222"};font-weight:{"700" if row == seat_row and col == seat_col else "400"}">'
-        f'R{row} · C{col}{" ✓" if row == seat_row and col == seat_col else ""}</div>'
-        for row in GRID for col in GRID
-    )
-    st.markdown(
-        '<div style="max-width:520px;margin:0 auto 8px">'
-        '<div style="text-align:center;font-weight:700;background:#d9e2ec;border:1px solid #9aaaba;'
-        'border-radius:6px;padding:7px;margin:0 18% 8px">LECTERN · FRONT</div>'
-        f'<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;'
-        f'border:2px solid #687b8b;border-radius:8px;padding:8px">{seat_cells}</div>'
-        '<div style="text-align:center;color:#52616b;font-size:0.85em;margin-top:5px">'
-        'Front of classroom ↑</div></div>',
-        unsafe_allow_html=True,
-    )
-    if seat_row is not None and seat_col is not None:
-        st.caption(f"Selected seat: Row {seat_row}, Column {seat_col}")
-    else:
-        st.caption("Select a row and column to highlight your seat in the classroom diagram.")
-    can_submit = choice is not None and seat_row is not None and seat_col is not None
-    submitted = st.form_submit_button("Submit response", type="primary", disabled=not can_submit)
-
-if submitted:
-    add_response(OPTIONS[choice], seat_row, seat_col)
+if st.session_state.pop("response_saved", False):
     st.success("Response recorded. Thank you!")
+
+choice = st.radio("How does the classroom feel?", list(OPTIONS), horizontal=True, index=None, key="temperature_choice")
+st.markdown("**Your seat** (Row 1, Column 1 is the front-left corner.)")
+seat_row = st.radio("Front to back", GRID, horizontal=True, format_func=lambda n: f"Row {n}", key="seat_row", index=None)
+seat_col = st.radio("Left to right", GRID, horizontal=True, format_func=lambda n: f"Column {n}", key="seat_col", index=None)
+seat_cells = "".join(
+    f'<div style="border:1px solid #8aa0b5;border-radius:6px;padding:10px 4px;text-align:center;'
+    f'background:{"#1769aa" if row == seat_row and col == seat_col else "#f2f6fa"};'
+    f'color:{"white" if row == seat_row and col == seat_col else "#222"};font-weight:{"700" if row == seat_row and col == seat_col else "400"}">'
+    f'R{row} · C{col}{" ✓" if row == seat_row and col == seat_col else ""}</div>'
+    for row in GRID for col in GRID
+)
+st.markdown(
+    '<div style="max-width:520px;margin:0 auto 8px">'
+    '<div style="text-align:center;font-weight:700;background:#d9e2ec;border:1px solid #9aaaba;'
+    'border-radius:6px;padding:7px;margin:0 18% 8px">LECTERN · FRONT</div>'
+    f'<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;'
+    f'border:2px solid #687b8b;border-radius:8px;padding:8px">{seat_cells}</div>'
+    '<div style="text-align:center;color:#52616b;font-size:0.85em;margin-top:5px">'
+    'Front of classroom ↑</div></div>',
+    unsafe_allow_html=True,
+)
+if seat_row is not None and seat_col is not None:
+    st.caption(f"Selected seat: Row {seat_row}, Column {seat_col}")
+else:
+    st.caption("Select a row and column to highlight your seat in the classroom diagram.")
+can_submit = choice is not None and seat_row is not None and seat_col is not None
+st.button("Submit response", type="primary", disabled=not can_submit, on_click=submit_response)
 
 now = datetime.now().astimezone()
 window_start = now - timedelta(minutes=90)
